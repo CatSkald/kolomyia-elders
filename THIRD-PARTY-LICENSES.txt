@@ -1,5 +1,5 @@
 Name: maplibre-gl
-Version: 6.9.0
+Version: 6.21.0
 License: BSD-3-Clause
 Private: false
 Description: BSD licensed community fork of mapbox-gl, a WebGL interactive maps library
@@ -128,7 +128,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ---
 
 Name: react
-Version: 19.3.0
+Version: 19.3.1
 License: MIT
 Private: false
 Description: React is a JavaScript library for building user interfaces.
@@ -162,7 +162,7 @@ SOFTWARE.
 ---
 
 Name: react-dom
-Version: 19.3.0
+Version: 19.3.1
 License: MIT
 Private: false
 Description: React package for working with the DOM.

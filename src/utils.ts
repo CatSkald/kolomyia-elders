@@ -1,9 +1,11 @@
 import type { LatLngTuple } from "leaflet";
 import buildings from "./data/buildings.json";
+import { dataRows } from "./data/dataRows";
 import lostBuildings from "./data/lost-buildings.json";
 import monuments from "./data/monuments.json";
 import { periods, periodsOfDestruction } from "./data/periods";
 import sources from "./data/sources.json";
+import { updatedOn as fallbackUpdatedOn } from "./data/updatedOn";
 import vocabulary from "./data/vocabulary.json";
 import type {
   BuildingProfile,
@@ -20,6 +22,20 @@ const dateSeparator = " - ";
 const dashToClean = " - ";
 const newLineToClean = "\\";
 
+const mapWithFallback = <TInput, TOutput>(
+  data: TInput,
+  fallback: TInput,
+  mapper: (input: TInput) => TOutput,
+): TOutput => {
+  try {
+    return mapper(data);
+  } catch (error) {
+    return mapper(fallback);
+  }
+};
+
+export let updatedOn: { month: string; year: number } = fallbackUpdatedOn;
+
 //TODO second part of date is not bold
 const cleanDate = (date?: string | number): string | number | undefined =>
   typeof date === "number" ? date : date?.replaceAll(dateSeparator, "—");
@@ -35,35 +51,35 @@ const parseArray = (
   return result?.length ? result : undefined;
 };
 
-const getVocabulary = (): WordDefinition[] =>
-  vocabulary.flatMap((s: { "№": number; Слово: string; Пояснення: string }) => {
-    return s["Слово"]
+const getVocabulary = (
+  data: typeof vocabulary = vocabulary,
+): WordDefinition[] =>
+  data.flatMap((s) => {
+    return s[dataRows.word]
       .split(",")
       .map((x) => x.trim())
       .filter((x) => !!x)
       .map(
         (x) =>
           ({
-            id: s["№"].toString(),
+            id: s[dataRows.number].toString(),
             word: x,
-            definition: s["Пояснення"],
+            definition: s[dataRows.definition],
           }) as WordDefinition,
       );
   });
-export const mappedVocabulary = getVocabulary();
+export let mappedVocabulary = getVocabulary();
 
-const getSources = (): SourceEntry[] =>
-  sources.map(
-    (s: { "№": number; Назва: string; ISBN: string; Посилання?: string }) => {
-      return {
-        number: Number(s["№"]),
-        title: s["Назва"],
-        isbn: s["ISBN"],
-        link: s["Посилання"],
-      };
-    },
-  );
-export const mappedSources = getSources();
+const getSources = (data: typeof sources = sources): SourceEntry[] =>
+  data.map((s: (typeof sources)[number] & { [dataRows.link]?: string }) => {
+    return {
+      number: Number(s[dataRows.number]),
+      title: s[dataRows.name],
+      isbn: s[dataRows.isbn],
+      link: s[dataRows.link],
+    };
+  });
+export let mappedSources = getSources();
 
 export const getPeriod = (
   periods: readonly Period[],
@@ -140,110 +156,133 @@ const parseHistory = (history: string): HistoryEntry[] =>
     };
   });
 
-const getBuildings = (): BuildingProfile[] =>
-  buildings.map(
-    (b: {
-      Назва: string;
-      "Стара назва"?: string;
-      "Старі назви вулиці"?: string;
-      Дата: string | number;
-      Опис?: string;
-      "Архітектурний стиль"?: string;
-      Історія?: string;
-      Адреса: string;
-      Довгота?: number | string;
-      Широта?: number | string;
-    }) => {
-      const date = b["Дата"];
-      const history = b["Історія"];
-      const lat = b["Широта"] as number | undefined;
-      const lan = b["Довгота"] as number | undefined;
-      const coordinates: LatLngTuple | undefined =
-        lat && lan ? [lat, lan] : undefined;
+const getBuildings = (data: typeof buildings = buildings): BuildingProfile[] =>
+  data.map((b) => {
+    const date = b[dataRows.date];
+    const history = b[dataRows.history];
+    const lat = b[dataRows.latitude] as number | undefined;
+    const lan = b[dataRows.longitude] as number | undefined;
+    const coordinates: LatLngTuple | undefined =
+      lat && lan ? [lat, lan] : undefined;
 
-      return {
-        name: cleanText(b["Назва"]),
-        oldNames: parseArray(b["Стара назва"], itemSeparator)?.map(cleanText),
-        oldStreetNames: parseArray(b["Старі назви вулиці"], itemSeparator)?.map(
-          cleanText,
-        ),
-        date: cleanDate(b["Дата"])!,
-        description: cleanText(b["Опис"]),
-        architecture: b["Архітектурний стиль"],
-        history: history ? parseHistory(history) : undefined,
-        period: getPeriod(periods, date),
-        address: b["Адреса"],
-        coordinates: coordinates,
-      };
-    },
-  );
-export const mappedBuildings = getBuildings();
+    return {
+      name: cleanText(b[dataRows.name]),
+      oldNames: parseArray(b[dataRows.oldName], itemSeparator)?.map(cleanText),
+      oldStreetNames: parseArray(
+        b[dataRows.oldStreetNames],
+        itemSeparator,
+      )?.map(cleanText),
+      date: cleanDate(b[dataRows.date])!,
+      description: cleanText(b[dataRows.description]),
+      architecture: b[dataRows.architecture],
+      history: history ? parseHistory(history) : undefined,
+      period: getPeriod(periods, date),
+      address: b[dataRows.address],
+      coordinates: coordinates,
+    };
+  });
+export let mappedBuildings = getBuildings();
 
-const getMonuments = (): MonumentProfile[] =>
-  monuments.map(
-    (m: {
-      Назва: string;
-      "Стара назва"?: string;
-      Збудовано: string | number;
-      Зруйновано?: string | number;
-      Історія?: string;
-      Довгота?: number | string;
-      Широта?: number | string;
-    }) => {
-      const date = m["Збудовано"];
-      const lat = m["Широта"] as number | undefined;
-      const lan = m["Довгота"] as number | undefined;
-      const coordinates: LatLngTuple | undefined =
-        lat && lan ? [lat, lan] : undefined;
+const getMonuments = (data: typeof monuments = monuments): MonumentProfile[] =>
+  data.map((m) => {
+    const date = m[dataRows.built];
+    const lat = m[dataRows.latitude] as number | undefined;
+    const lan = m[dataRows.longitude] as number | undefined;
+    const coordinates: LatLngTuple | undefined =
+      lat && lan ? [lat, lan] : undefined;
 
-      const history = m["Історія"];
+    const history = m[dataRows.history];
 
-      return {
-        name: cleanText(m["Назва"]),
-        oldNames: parseArray(m["Стара назва"], itemSeparator),
-        date: cleanDate(date)!,
-        destroyed: cleanDate(m["Зруйновано"]),
-        history: cleanText(history),
-        period: getPeriod(periods, date),
-        coordinates: coordinates,
-      };
-    },
-  );
-export const mappedMonuments = getMonuments();
+    return {
+      name: cleanText(m[dataRows.name]),
+      oldNames: parseArray(m[dataRows.oldName], itemSeparator),
+      date: cleanDate(date)!,
+      destroyed: cleanDate(m[dataRows.destroyed]),
+      history: cleanText(history),
+      period: getPeriod(periods, date),
+      coordinates: coordinates,
+    };
+  });
+export let mappedMonuments = getMonuments();
 
-const getLostBuildings = (): LostBuildingProfile[] =>
-  lostBuildings.map(
-    (b: {
-      Назва: string;
-      "Стара назва"?: string;
-      Збудовано: string | number;
-      Зруйновано?: string | number;
-      Опис?: string;
-      "Архітектурний стиль"?: string;
-      Історія?: string;
-      Довгота?: number | string;
-      Широта?: number | string;
-    }) => {
-      const history = b["Історія"];
-      const date = b["Збудовано"];
-      const dateLost = b["Зруйновано"];
-      const lat = b["Широта"] as number | undefined;
-      const lan = b["Довгота"] as number | undefined;
-      const coordinates: LatLngTuple | undefined =
-        lat && lan ? [lat, lan] : undefined;
+const getLostBuildings = (
+  data: typeof lostBuildings = lostBuildings,
+): LostBuildingProfile[] =>
+  data.map((b) => {
+    const history = b[dataRows.history];
+    const date = b[dataRows.built];
+    const dateLost = b[dataRows.destroyed];
+    const lat = b[dataRows.latitude] as number | undefined;
+    const lan = b[dataRows.longitude] as number | undefined;
+    const coordinates: LatLngTuple | undefined =
+      lat && lan ? [lat, lan] : undefined;
 
-      return {
-        name: cleanText(b["Назва"]),
-        oldNames: parseArray(b["Стара назва"], itemSeparator),
-        date: cleanDate(date)!,
-        destroyed: cleanDate(dateLost),
-        description: cleanText(b["Опис"]),
-        architecture: b["Архітектурний стиль"],
-        history: history ? parseHistory(history) : undefined,
-        period: getPeriod(periods, date),
-        periodOfDestruction: getPeriod(periodsOfDestruction, dateLost),
-        coordinates: coordinates,
-      };
-    },
-  );
-export const mappedLostBuildings = getLostBuildings();
+    return {
+      name: cleanText(b[dataRows.name]),
+      oldNames: parseArray(b[dataRows.oldName], itemSeparator),
+      date: cleanDate(date)!,
+      destroyed: cleanDate(dateLost),
+      description: cleanText(b[dataRows.description]),
+      architecture: b[dataRows.architecture],
+      history: history ? parseHistory(history) : undefined,
+      period: getPeriod(periods, date),
+      periodOfDestruction: getPeriod(periodsOfDestruction, dateLost),
+      coordinates: coordinates,
+    };
+  });
+export let mappedLostBuildings = getLostBuildings();
+
+export type LiveDataRows = {
+  buildingRows?: typeof buildings;
+  lostBuildingRows?: typeof lostBuildings;
+  monumentRows?: typeof monuments;
+  sourceRows?: typeof sources;
+  vocabularyRows?: typeof vocabulary;
+  updatedOnRows?: {
+    [dataRows.inMonth]: string;
+    [dataRows.year]: string | number;
+  }[];
+};
+
+export function applyLiveData({
+  buildingRows,
+  lostBuildingRows,
+  monumentRows,
+  sourceRows,
+  vocabularyRows,
+  updatedOnRows,
+}: LiveDataRows): void {
+  if (vocabularyRows) {
+    mappedVocabulary = mapWithFallback(
+      vocabularyRows,
+      vocabulary,
+      getVocabulary,
+    );
+  }
+  if (buildingRows) {
+    mappedBuildings = mapWithFallback(buildingRows, buildings, getBuildings);
+  }
+  if (lostBuildingRows) {
+    mappedLostBuildings = mapWithFallback(
+      lostBuildingRows,
+      lostBuildings,
+      getLostBuildings,
+    );
+  }
+  if (monumentRows) {
+    mappedMonuments = mapWithFallback(monumentRows, monuments, getMonuments);
+  }
+  if (sourceRows) {
+    mappedSources = mapWithFallback(sourceRows, sources, getSources);
+  }
+  if (updatedOnRows) {
+    const updatedRow = updatedOnRows[0];
+    const month = updatedRow[dataRows.inMonth];
+    const yearText = String(updatedRow[dataRows.year]).trim();
+    if (typeof month === "string" && month.trim() && /^\d{4}$/.test(yearText)) {
+      updatedOn = { month: month.trim(), year: Number(yearText) };
+    } else {
+      updatedOn = fallbackUpdatedOn;
+    }
+  }
+}

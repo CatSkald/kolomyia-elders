@@ -138,7 +138,7 @@ const InteractiveMap = ({
       mappedBuildings
         .filter((b) => isBuildingVisible(b, filters))
         .map((b) => b.coordinates!.join(",")),
-    [filters],
+    [filters, mappedBuildings],
   );
 
   const enableCoordinatesInUrl = (map: L.Map) => {

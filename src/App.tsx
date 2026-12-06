@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import "./App.css";
 import type { LatLngTuple } from "leaflet";
+import { loadLiveData } from "./data/liveData";
 import Footer from "./footer/Footer";
 import Header from "./header/Header";
 import Loader from "./loader/Loader";
@@ -52,6 +53,17 @@ function App() {
 
   const activePage = getCurrentPage();
   const activePageComponent = activePage.getComponent();
+  const [, setLiveDataVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void loadLiveData(activePage.path).then(() => {
+      if (active) setLiveDataVersion((version) => version + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activePage.path]);
+
   useEffect(() => {
     document.title = `${activePage.title} - Архітектурна спадщина міста Коломиї`;
   }, [activePage]);

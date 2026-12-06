@@ -1,4 +1,4 @@
-import { updatedOn } from "../data/updatedOn";
+import { updatedOn } from "../utils";
 import styles from "./Page.module.css";
 
 const AboutUs = () => {

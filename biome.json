@@ -11,7 +11,7 @@
       "!cache",
       "!dist",
       "!build",
-      "!src/data",
+      "!src/data/*.json",
       "!**/*.d.ts",
       "!tools",
       "!public"
